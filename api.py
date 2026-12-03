@@ -285,7 +285,7 @@ def _enviar_correo_verificacion(destinatario: str, codigo: str):
     host = os.getenv("BREVO_SMTP_HOST", "smtp-relay.brevo.com")
     puerto = int(os.getenv("BREVO_SMTP_PORT", "587"))
     usuario_smtp = os.getenv("BREVO_SMTP_USER", "").strip()
-    clave_smtp = os.getenv("BREVO_SMTP_KEY", "").strip()
+    clave_smtp = "".join(os.getenv("BREVO_SMTP_KEY", "").split())
     remitente = os.getenv("BREVO_FROM_EMAIL", "").strip()
     nombre_remitente = os.getenv("BREVO_FROM_NAME", "EcoRuta").strip()
 
@@ -362,12 +362,25 @@ def solicitar_codigo_verificacion(data: CorreoVerificacionSchema):
 
         try:
             _enviar_correo_verificacion(correo, codigo)
-        except Exception:
-            cursor.execute("DELETE FROM email_verificaciones WHERE email = %s", (correo,))
+
+        except Exception as error:
+
+            print(
+                "ERROR SMTP ECORUTA:",
+                type(error).__name__,
+                str(error),
+                flush=True
+            )
+
+            cursor.execute(
+                "DELETE FROM email_verificaciones WHERE email = %s",
+                (correo,)
+            )
             conexion.commit()
+
             raise HTTPException(
                 status_code=503,
-                detail="No se pudo enviar el correo. Revisa la configuración del servicio de correo e inténtalo nuevamente.",
+                detail="No se pudo enviar el correo. Revisa los registros del servidor para identificar el problema.",
             )
 
         return {"ok": True, "mensaje": "Te enviamos un código de 6 dígitos. Revisa tu bandeja de entrada y spam."}
